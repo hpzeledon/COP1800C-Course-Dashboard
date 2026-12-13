@@ -1,5 +1,7 @@
 package agent.model;
 
+import java.util.Locale;
+
 public class CourseSummary {
 
     private final String course;
@@ -16,6 +18,7 @@ public CourseSummary(
         double pendingHours
 
 ) {
+    // This is for validating the course name and the user will not be able to put blank spaces
 if (course == null || course.isBlank())
         {
             throw new IllegalArgumentException("Course must not be in blank");
@@ -24,12 +27,13 @@ if  (completedTasks > totalTasks) {
     throw new IllegalArgumentException(
         "Completed tasks cannot exceed total tasks");
 }
-
+// These are for validation for tasks counts
 if (totalTasks < 0 || completedTasks < 0) {
     throw new IllegalArgumentException
     ("Tasks cannot be negative");
 }
 
+// This is for validating estimated hours
 if (!Double.isFinite(completedHours)
         || !Double.isFinite(pendingHours)
         || completedHours < 0
@@ -40,7 +44,23 @@ if (!Double.isFinite(completedHours)
     );
 }
 
-    this.course = course;
+// This is to validate the consistency
+if (completedTasks == 0 && completedHours > 0 || completedTasks > 0 && completedHours == 0) {
+    throw new IllegalArgumentException(
+            "Inconsistent completed hours and tasks"
+    );
+}
+
+int pendingTasks = totalTasks - completedTasks;
+
+if (pendingTasks == 0 && pendingHours > 0 || pendingTasks > 0 && pendingHours == 0) {
+    throw new IllegalArgumentException(
+            "Inconsistent pending tasks and hours"
+    );
+}
+
+// In this part of the code, here were gonna initialize the atributes
+    this.course = course.trim().toUpperCase(Locale.ROOT);
     this.totalTasks = totalTasks;
     this.completedTasks = completedTasks;
     this.completedHours = completedHours;
