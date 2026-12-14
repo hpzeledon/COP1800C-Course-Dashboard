@@ -51,7 +51,7 @@ public class MainWindow extends JFrame {
     private static final Color STATUS_WARN = new Color(217, 119, 6);
 
     private final AgentController controller;
-    // Panel para mostrar el progreso de los cursos
+    // Agregamos este atributo para tener acceso al panel de cursos desde la ventana principal.
     private final CourseDashboardPanel dashboard;
 
     // Productivity & Table components
@@ -110,17 +110,17 @@ public class MainWindow extends JFrame {
 
         add(buildHeaderPanel(), BorderLayout.NORTH);
 
-// Crear el Dashboard utilizando el mismo controlador
+// Creamos el dashboard con el mismo controlador de la ventana para que ambos usen los mismos datos.
         dashboard = new CourseDashboardPanel(controller);
 
-// Dividir la ventana verticalmente
+// Dividimos la ventana en dos partes, dejando arriba el programa original y abajo el dashboard.
         JSplitPane splitPane = new JSplitPane(
                 JSplitPane.VERTICAL_SPLIT, buildMainSplitPane(), dashboard);
 
-// Establecer la posicion inicial del separador
+// Esta es la posicion inicial de la division, el usuario puede moverla si necesita mas espacio.
         splitPane.setDividerLocation(450);
 
-// Colocar ambas secciones en la ventana principal
+// Agregamos la division al centro de la ventana sin quitar el encabezado original.
         add(splitPane, BorderLayout.CENTER);
 
 
@@ -353,7 +353,8 @@ public class MainWindow extends JFrame {
     }
 
     private void refreshAssignmentsTable() {
-        // Actualizar el Dashboard cuando cambien las tareas
+        // Cada vez que se refresca la tabla de tareas tambien solicitamos los resumenes actualizados.
+        // Lo hacemos antes de revisar la productividad porque el progreso no depende de ese porcentaje.
         dashboard.refreshCourses();
         double productivity;
         try {

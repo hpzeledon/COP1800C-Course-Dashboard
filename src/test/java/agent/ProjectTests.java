@@ -32,7 +32,7 @@ public class ProjectTests {
         testAgentControllerOfflineMode();
         testAgentControllerToolCallingLoop();
 
-        // Prueba del guardado que agregamos para el dashboard.
+        // Despues de las pruebas originales ejecutamos la que agregamos para comprobar la carga de datos del dashboard.
         testDashboardStorage();
 
         System.out.println("ALL TESTS PASSED SUCCESSFULLY.");
@@ -230,14 +230,15 @@ public class ProjectTests {
         }
     }
 
-    // Esta prueba revisa si se pueden seguir usando los archivos viejos del programa.
+    // En este metodo probamos que todavia se pueda utilizar el formato JSON anterior.
+    // Tambien verificamos que un archivo dañado no se reemplace con las tareas de ejemplo.
     private static void testDashboardStorage() throws Exception {
 
-        // Usamos un archivo temporal para no modificar los datos reales del usuario.
+        // Creamos un archivo temporal para hacer estas pruebas sin tocar el JSON que usa el programa normalmente.
         Path file = Files.createTempFile("dashboard-", ".json");
 
         try {
-            // El formato anterior solo tenia una lista de tareas, sin una lista de cursos.
+            // Escribimos una tarea ficticia con el formato anterior, donde no existia una lista de cursos separada.
             Files.writeString(file, """
                     [
                         {
@@ -254,14 +255,15 @@ public class ProjectTests {
             PendingAssignmentsTool tool =
                     new PendingAssignmentsTool(file);
 
-            // Revisamos que la tarea se cargue y que el curso se registre automaticamente.
+            // Comprobamos que se recupera la tarea y que el curso JAVA se detecta automaticamente.
+            // Si alguno de los resultados no coincide, la prueba debe fallar.
             assertEquals(1, tool.getAllAssignments().size(),
                     "Legacy assignments loaded");
 
             assertEquals(true, tool.getRegisteredCourses().contains("JAVA"),
                     "Legacy course detected");
 
-            // Ahora escribimos un JSON incorrecto para ver como responde el programa.
+            // En esta parte ponemos un texto que no es JSON valido para simular un archivo dañado.
             String damaged = "{ invalid json";
             Files.writeString(file, damaged);
 
@@ -270,15 +272,17 @@ public class ProjectTests {
                 throw new AssertionError("Corrupted JSON accepted");
 
             } catch (IllegalStateException expected) {
-                // Si ocurre el error esperado, revisamos que el archivo no se haya cambiado.
+                // Esperamos que se produzca la excepcion y revisamos que el contenido del archivo siga igual.
+                // Si el programa lo reemplaza, la comparacion va a fallar.
                 assertEquals(damaged, Files.readString(file),
                         "Corrupted file preserved");
             }
 
+            // Mostramos el mensaje cuando se completaron las dos comprobaciones sin errores.
             System.out.println("DASHBOARD STORAGE TEST PASSED.");
 
         } finally {
-            // Borramos el archivo temporal aunque falle alguna prueba.
+            // Usamos finally para borrar el archivo de prueba al terminar, incluso si se produce un error.
             Files.deleteIfExists(file);
         }
     }

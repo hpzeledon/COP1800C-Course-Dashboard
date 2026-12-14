@@ -25,6 +25,8 @@ public class PendingAssignmentsTool {
 
     private final Path storagePath;
     private final List<Assignment> assignments = new ArrayList<>();
+    // Agregamos otra lista para guardar los nombres de los cursos por separado de las tareas.
+    // De esta manera un curso puede seguir existiendo aunque se eliminen todas sus tareas.
     private final List<String> registeredCourses = new ArrayList<>();
     private int nextSequence = 1;
 
@@ -38,19 +40,27 @@ public class PendingAssignmentsTool {
         this.storagePath = storagePath;
         loadOrSeed();
 
+        // Despues de cargar los datos revisamos las tareas para registrar sus cursos.
+        // Esto tambien sirve cuando se carga un JSON del formato anterior.
         for (Assignment a : assignments) {
             registerCourseIfMissing(a.getCourse());
         }
     }
 
+    // Este metodo se utiliza tanto al agregar tareas como al registrar un curso manualmente.
+    // La idea es no repetir la misma validacion en otros metodos.
     private boolean registerCourseIfMissing(String course) {
 
+        // Comprobamos que el nombre no sea nulo ni este en blanco antes de trabajar con el.
         if (course == null || course.isBlank()) {
             throw new IllegalArgumentException("Course must not be blank.");
         }
 
+        // Quitamos espacios de los extremos y pasamos a mayusculas para evitar nombres duplicados.
         String normalized = course.trim().toUpperCase(Locale.ROOT);
 
+        // Contains nos dice si el nombre ya existe; con el signo ! entramos solo cuando no esta en la lista.
+        // Si logramos agregarlo devolvemos true, de lo contrario false.
         if (!registeredCourses.contains(normalized)) {
             registeredCourses.add(normalized);
             return true;
@@ -66,16 +76,21 @@ public class PendingAssignmentsTool {
         return new ArrayList<>(assignments);
     }
 
+    // Devolvemos una copia de la lista para que no se pueda cambiar la lista original desde afuera.
     public synchronized List<String> getRegisteredCourses() {
         return new ArrayList<>(registeredCourses);
     }
 
+    // En esta parte conectamos la calculadora con las listas reales del programa.
+    // Cada vez que se llama al metodo se calculan los resultados con las tareas actuales.
     public synchronized List<CourseSummary> getCourseSummaries() {
         return CourseProgressCalculator.calculateAllCourseSummaries(
                 registeredCourses, assignments
         );
     }
 
+    // Este metodo permite registrar un curso aunque no tenga tareas.
+    // Solo llamamos a save si se pudo agregar un nombre nuevo.
     public synchronized boolean addCourse(String course) {
 
         if (registerCourseIfMissing(course)) {
@@ -119,6 +134,7 @@ public class PendingAssignmentsTool {
         String id = "ASG-" + (nextSequence++);
         Assignment created = new Assignment(id, course, title, estimatedHours, dueDate, false);
         assignments.add(created);
+        // Al agregar una tarea tambien registramos su curso, si todavia no se encontraba en la lista.
         registerCourseIfMissing(created.getCourse());
         save();
         return created;
@@ -363,7 +379,10 @@ public class PendingAssignmentsTool {
         return null;
     }
 
+    // Modificamos la carga para poder leer tanto el formato anterior como el nuevo JSON con cursos.
     private void loadOrSeed() {
+        // Si hay una ruta y el archivo no se sabe que esta ausente, intentamos leer los datos existentes.
+        // De esta manera no asumimos que falta el archivo si hay un problema al acceder a el.
         if (storagePath != null && !Files.notExists(storagePath)) {
             try {
                 String content = Files.readString(
@@ -371,14 +390,19 @@ public class PendingAssignmentsTool {
                 );
 
                 Object parsed = JsonUtil.parse(content);
+                // Por defecto tomamos lo leido como la lista antigua de tareas. Si es un objeto, separamos sus datos.
                 Object assignmentData = parsed;
 
+                // Un Map indica el formato nuevo, que contiene dos listas con sus respectivas claves.
                 if (parsed instanceof Map<?, ?> data) {
 
+                    // Antes de recorrer los cursos verificamos que esa parte del archivo sea realmente una lista.
                     if (!(data.get("courses") instanceof List<?> courses)) {
                         throw new IllegalArgumentException("Invalid courses list.");
                     }
 
+                    // Recorremos los cursos guardados y verificamos que sean nombres de tipo String.
+                    // Luego los registramos usando la misma funcion que evita duplicados.
                     for (Object course : courses) {
                         if (!(course instanceof String name)) {
                             throw new IllegalArgumentException("Invalid course name.");
@@ -387,13 +411,17 @@ public class PendingAssignmentsTool {
                         registerCourseIfMissing(name);
                     }
 
+                    // Sacamos la lista de tareas del objeto para cargarla igual que en el formato anterior.
                     assignmentData = data.get("assignments");
                 }
 
+                // Si la informacion de las tareas no viene como una lista, se considera un archivo incorrecto.
                 if (!(assignmentData instanceof List<?> list)) {
                     throw new IllegalArgumentException("Invalid assignments list.");
                 }
 
+                // Cada tarea debe venir como un objeto JSON. Reutilizamos mapToAssignment para convertirla
+                // y actualizamos la secuencia de IDs para poder agregar otras tareas despues.
                 for (Object item : list) {
                     if (!(item instanceof Map<?, ?> map)) {
                         throw new IllegalArgumentException("Invalid assignment.");
@@ -406,6 +434,8 @@ public class PendingAssignmentsTool {
 
                 return;
 
+                // Si el archivo no puede leerse o no tiene el formato correcto lanzamos un error.
+                // No seguimos a las tareas de ejemplo para no reemplazar los datos que ya estaban guardados.
             } catch (IOException | RuntimeException ex) {
                 throw new IllegalStateException("Could not load saved data.", ex);
             }
@@ -437,6 +467,7 @@ public class PendingAssignmentsTool {
         ));
         nextSequence = 4;
 
+        // Cuando se crean las tareas de ejemplo tambien obtenemos sus cursos antes de guardar.
         for (Assignment a : assignments) {
             registerCourseIfMissing(a.getCourse());
         }
@@ -462,17 +493,23 @@ public class PendingAssignmentsTool {
                 serialized.add(assignmentToMap(a));
             }
 
+            // Creamos un Map para juntar las dos listas dentro de un mismo objeto JSON.
+            // Los porcentajes no se guardan porque se calculan otra vez cuando se necesitan.
             Map<String, Object> data = new LinkedHashMap<>();
 
+            // Guardamos los nombres por separado para conservar incluso los cursos que no tienen tareas.
             data.put("courses", registeredCourses);
             data.put("assignments", serialized);
 
+            // Convertimos el objeto a texto JSON con la utilidad que ya traia el programa.
             Files.writeString(
                     storagePath,
                     JsonUtil.stringifyPretty(data),
                     StandardCharsets.UTF_8
             );
 
+            // En vez de ignorar el error de escritura, lanzamos una excepcion para avisar que no se pudo guardar.
+            // Esto no deshace los cambios que ya se hicieron en memoria.
         } catch (IOException ex) {
             throw new IllegalStateException("Could not save data.", ex);
         }

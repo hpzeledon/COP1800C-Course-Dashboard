@@ -70,10 +70,14 @@ public class AgentController {
         return assignmentsTool.getAllAssignments();
     }
 
+    // Agregamos este metodo para que la interfaz pueda pedir los resumenes al controlador.
+    // No hacemos los calculos aqui, solo devolvemos lo que obtiene la herramienta de tareas.
     public List<CourseSummary> getCourseSummaries() {
         return assignmentsTool.getCourseSummaries();
     }
 
+    // Recibimos el nombre del curso desde la interfaz y lo enviamos al metodo que lo registra.
+    // El boolean que devuelve sirve para saber si se agrego o si ya existia.
     public boolean addCourse(String course) {
         return assignmentsTool.addCourse(course);
     }
