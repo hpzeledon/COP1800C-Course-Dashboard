@@ -65,6 +65,9 @@ public class CourseProgressCalculator {
             List<Assignment> assignments
     )
     {
+        if (registeredCourses == null || assignments == null) {
+            throw new IllegalArgumentException("Lists must not be null.");
+        }
 
 
         List<CourseSummary> summaries = new ArrayList<>();

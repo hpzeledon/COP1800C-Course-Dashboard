@@ -32,6 +32,9 @@ public class ProjectTests {
         testAgentControllerOfflineMode();
         testAgentControllerToolCallingLoop();
 
+        // Prueba del guardado que agregamos para el dashboard.
+        testDashboardStorage();
+
         System.out.println("ALL TESTS PASSED SUCCESSFULLY.");
     }
 
@@ -224,6 +227,59 @@ public class ProjectTests {
         } finally {
             Files.deleteIfExists(storeFile);
             Files.deleteIfExists(tempDir);
+        }
+    }
+
+    // Esta prueba revisa si se pueden seguir usando los archivos viejos del programa.
+    private static void testDashboardStorage() throws Exception {
+
+        // Usamos un archivo temporal para no modificar los datos reales del usuario.
+        Path file = Files.createTempFile("dashboard-", ".json");
+
+        try {
+            // El formato anterior solo tenia una lista de tareas, sin una lista de cursos.
+            Files.writeString(file, """
+                    [
+                        {
+                            "id": "ASG-1",
+                            "course": "Java",
+                            "title": "Quiz",
+                            "estimatedHours": 2.0,
+                            "dueDate": "TBD",
+                            "completed": false
+                        }
+                    ]
+                    """);
+
+            PendingAssignmentsTool tool =
+                    new PendingAssignmentsTool(file);
+
+            // Revisamos que la tarea se cargue y que el curso se registre automaticamente.
+            assertEquals(1, tool.getAllAssignments().size(),
+                    "Legacy assignments loaded");
+
+            assertEquals(true, tool.getRegisteredCourses().contains("JAVA"),
+                    "Legacy course detected");
+
+            // Ahora escribimos un JSON incorrecto para ver como responde el programa.
+            String damaged = "{ invalid json";
+            Files.writeString(file, damaged);
+
+            try {
+                new PendingAssignmentsTool(file);
+                throw new AssertionError("Corrupted JSON accepted");
+
+            } catch (IllegalStateException expected) {
+                // Si ocurre el error esperado, revisamos que el archivo no se haya cambiado.
+                assertEquals(damaged, Files.readString(file),
+                        "Corrupted file preserved");
+            }
+
+            System.out.println("DASHBOARD STORAGE TEST PASSED.");
+
+        } finally {
+            // Borramos el archivo temporal aunque falle alguna prueba.
+            Files.deleteIfExists(file);
         }
     }
 

@@ -4,6 +4,7 @@ import agent.gemini.GeminiClient;
 import agent.gemini.GeminiClient.FunctionCallRequest;
 import agent.gemini.GeminiClient.ModelResponse;
 import agent.model.Assignment;
+import agent.model.CourseSummary;
 import agent.tools.PendingAssignmentsTool;
 import agent.tools.ProductivityCalculator.CalculationResult;
 
@@ -67,6 +68,14 @@ public class AgentController {
 
     public List<Assignment> getAllAssignments() {
         return assignmentsTool.getAllAssignments();
+    }
+
+    public List<CourseSummary> getCourseSummaries() {
+        return assignmentsTool.getCourseSummaries();
+    }
+
+    public boolean addCourse(String course) {
+        return assignmentsTool.addCourse(course);
     }
 
     public Assignment addAssignment(String course, String title, double estimatedHours, String dueDate) {

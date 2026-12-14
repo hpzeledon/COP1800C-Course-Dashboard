@@ -1,6 +1,7 @@
 package agent.tools;
 
 import agent.model.Assignment;
+import agent.model.CourseSummary;
 import agent.tools.ProductivityCalculator.CalculationResult;
 import agent.util.JsonUtil;
 
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Manages pending student assignments and exposes productivity-based effort
@@ -23,6 +25,7 @@ public class PendingAssignmentsTool {
 
     private final Path storagePath;
     private final List<Assignment> assignments = new ArrayList<>();
+    private final List<String> registeredCourses = new ArrayList<>();
     private int nextSequence = 1;
 
     /**
@@ -34,6 +37,26 @@ public class PendingAssignmentsTool {
     public PendingAssignmentsTool(Path storagePath) {
         this.storagePath = storagePath;
         loadOrSeed();
+
+        for (Assignment a : assignments) {
+            registerCourseIfMissing(a.getCourse());
+        }
+    }
+
+    private boolean registerCourseIfMissing(String course) {
+
+        if (course == null || course.isBlank()) {
+            throw new IllegalArgumentException("Course must not be blank.");
+        }
+
+        String normalized = course.trim().toUpperCase(Locale.ROOT);
+
+        if (!registeredCourses.contains(normalized)) {
+            registeredCourses.add(normalized);
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -42,6 +65,28 @@ public class PendingAssignmentsTool {
     public synchronized List<Assignment> getAllAssignments() {
         return new ArrayList<>(assignments);
     }
+
+    public synchronized List<String> getRegisteredCourses() {
+        return new ArrayList<>(registeredCourses);
+    }
+
+    public synchronized List<CourseSummary> getCourseSummaries() {
+        return CourseProgressCalculator.calculateAllCourseSummaries(
+                registeredCourses, assignments
+        );
+    }
+
+    public synchronized boolean addCourse(String course) {
+
+        if (registerCourseIfMissing(course)) {
+            save();
+            return true;
+        }
+
+        return false;
+    }
+
+
 
     /**
      * Returns only assignments that have not yet been marked completed.
@@ -74,6 +119,7 @@ public class PendingAssignmentsTool {
         String id = "ASG-" + (nextSequence++);
         Assignment created = new Assignment(id, course, title, estimatedHours, dueDate, false);
         assignments.add(created);
+        registerCourseIfMissing(created.getCourse());
         save();
         return created;
     }
@@ -318,26 +364,52 @@ public class PendingAssignmentsTool {
     }
 
     private void loadOrSeed() {
-        if (storagePath != null && Files.isRegularFile(storagePath)) {
+        if (storagePath != null && !Files.notExists(storagePath)) {
             try {
-                String content = Files.readString(storagePath, StandardCharsets.UTF_8);
+                String content = Files.readString(
+                        storagePath, StandardCharsets.UTF_8
+                );
+
                 Object parsed = JsonUtil.parse(content);
-                if (parsed instanceof List<?> list) {
-                    for (Object item : list) {
-                        if (item instanceof Map<?, ?> map) {
-                            Assignment loaded = mapToAssignment(map);
-                            assignments.add(loaded);
-                            updateSequenceFromId(loaded.getId());
-                        }
+                Object assignmentData = parsed;
+
+                if (parsed instanceof Map<?, ?> data) {
+
+                    if (!(data.get("courses") instanceof List<?> courses)) {
+                        throw new IllegalArgumentException("Invalid courses list.");
                     }
-                    return;
+
+                    for (Object course : courses) {
+                        if (!(course instanceof String name)) {
+                            throw new IllegalArgumentException("Invalid course name.");
+                        }
+
+                        registerCourseIfMissing(name);
+                    }
+
+                    assignmentData = data.get("assignments");
                 }
-            } catch (Exception ignored) {
-                // If existing storage is unreadable or corrupt, re-seed cleanly.
-                assignments.clear();
+
+                if (!(assignmentData instanceof List<?> list)) {
+                    throw new IllegalArgumentException("Invalid assignments list.");
+                }
+
+                for (Object item : list) {
+                    if (!(item instanceof Map<?, ?> map)) {
+                        throw new IllegalArgumentException("Invalid assignment.");
+                    }
+
+                    Assignment loaded = mapToAssignment(map);
+                    assignments.add(loaded);
+                    updateSequenceFromId(loaded.getId());
+                }
+
+                return;
+
+            } catch (IOException | RuntimeException ex) {
+                throw new IllegalStateException("Could not load saved data.", ex);
             }
         }
-
         // Seed realistic initial assignments so the prototype is immediately demonstrable.
         assignments.add(new Assignment(
                 "ASG-1",
@@ -364,6 +436,11 @@ public class PendingAssignmentsTool {
                 false
         ));
         nextSequence = 4;
+
+        for (Assignment a : assignments) {
+            registerCourseIfMissing(a.getCourse());
+        }
+
         save();
     }
 
@@ -371,18 +448,33 @@ public class PendingAssignmentsTool {
         if (storagePath == null) {
             return;
         }
+
         try {
             Path parent = storagePath.getParent();
+
             if (parent != null) {
                 Files.createDirectories(parent);
             }
+
             List<Map<String, Object>> serialized = new ArrayList<>();
+
             for (Assignment a : assignments) {
                 serialized.add(assignmentToMap(a));
             }
-            Files.writeString(storagePath, JsonUtil.stringifyPretty(serialized), StandardCharsets.UTF_8);
-        } catch (IOException ignored) {
-            // Keep in-memory state working even if disk write fails.
+
+            Map<String, Object> data = new LinkedHashMap<>();
+
+            data.put("courses", registeredCourses);
+            data.put("assignments", serialized);
+
+            Files.writeString(
+                    storagePath,
+                    JsonUtil.stringifyPretty(data),
+                    StandardCharsets.UTF_8
+            );
+
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not save data.", ex);
         }
     }
 

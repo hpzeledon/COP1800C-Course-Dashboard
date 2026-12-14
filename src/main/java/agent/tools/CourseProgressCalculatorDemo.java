@@ -38,6 +38,27 @@ public class CourseProgressCalculatorDemo {
         System.out.println("Pending: " + summary.getPendingTasks());
         System.out.println("Total hours: " + summary.getTotalHours());
         System.out.println("Progress: " + summary.getProgressPercentage() + "%");
+
+        System.out.println("\n--- ALL COURSES TEST ---");
+
+        List<String> courses = new ArrayList<>();
+
+        courses.add("COP1800C");
+        courses.add("Networking");
+        courses.add("Statistics");
+
+        List<CourseSummary> summaries =
+                CourseProgressCalculator.calculateAllCourseSummaries(
+                        courses, assignments
+                );
+
+        for (CourseSummary s : summaries) {
+            System.out.println(
+                    s.getCourse() + " | Tasks: "
+                            + s.getTotalTasks() + " | Progress: "
+                            + s.getProgressPercentage() + "%"
+            );
+        }
     }
 
 
