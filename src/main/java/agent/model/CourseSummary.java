@@ -37,7 +37,8 @@ if (totalTasks < 0 || completedTasks < 0) {
 if (!Double.isFinite(completedHours)
         || !Double.isFinite(pendingHours)
         || completedHours < 0
-        || pendingHours < 0) {
+        || pendingHours < 0
+        || !Double.isFinite(completedHours + pendingHours)) {
 
     throw new IllegalArgumentException(
         "Hours must be finite and non-negative."
@@ -65,5 +66,41 @@ if (pendingTasks == 0 && pendingHours > 0 || pendingTasks > 0 && pendingHours ==
     this.completedTasks = completedTasks;
     this.completedHours = completedHours;
     this.pendingHours = pendingHours;
+}
+
+public String getCourse() {
+    return course;
+}
+
+public int getTotalTasks() {
+    return totalTasks;
+}
+
+public int getPendingTasks() {
+    return totalTasks - completedTasks;
+}
+
+public int getCompletedTasks() {
+    return completedTasks;
+}
+
+public double getCompletedHours() {
+    return completedHours;
+
+}
+
+public double getPendingHours() {
+    return pendingHours;
+}
+
+public double getTotalHours() {
+    return  completedHours + pendingHours;
+}
+
+public double getProgressPercentage() {
+    if (totalTasks == 0) {
+        return 0.0;
+    }
+    return (completedTasks * 100.0) / totalTasks;
 }
 }
