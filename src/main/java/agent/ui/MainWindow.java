@@ -35,6 +35,7 @@ import java.awt.Insets;
 import java.util.List;
 import java.util.Map;
 
+
 /**
  * Main Swing desktop window combining:
  * <ul>
@@ -50,6 +51,8 @@ public class MainWindow extends JFrame {
     private static final Color STATUS_WARN = new Color(217, 119, 6);
 
     private final AgentController controller;
+    // Panel para mostrar el progreso de los cursos
+    private final CourseDashboardPanel dashboard;
 
     // Productivity & Table components
     private final JTextField globalProductivityField = new JTextField("80", 6);
@@ -106,7 +109,20 @@ public class MainWindow extends JFrame {
         this.assignmentsTable.getColumnModel().getColumn(2).setPreferredWidth(230);
 
         add(buildHeaderPanel(), BorderLayout.NORTH);
-        add(buildMainSplitPane(), BorderLayout.CENTER);
+
+// Crear el Dashboard utilizando el mismo controlador
+        dashboard = new CourseDashboardPanel(controller);
+
+// Dividir la ventana verticalmente
+        JSplitPane splitPane = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT, buildMainSplitPane(), dashboard);
+
+// Establecer la posicion inicial del separador
+        splitPane.setDividerLocation(450);
+
+// Colocar ambas secciones en la ventana principal
+        add(splitPane, BorderLayout.CENTER);
+
 
         // Initial data load & initial calculation display.
         refreshAssignmentsTable();
@@ -337,6 +353,8 @@ public class MainWindow extends JFrame {
     }
 
     private void refreshAssignmentsTable() {
+        // Actualizar el Dashboard cuando cambien las tareas
+        dashboard.refreshCourses();
         double productivity;
         try {
             productivity = Double.parseDouble(globalProductivityField.getText().trim());
